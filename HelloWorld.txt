@@ -1,0 +1,16 @@
+Task 1: 
+What is Git?
+Git is a tool that tracks changes in your code and keeps a history of every update.
+
+
+Task 2:
+What is Github?
+Github is an online platform where you store Git repositories, collaborate with others, and manage code projects. It lets developers share code, track changes, and work together from anywhere.
+
+
+Task 3:
+What is Difference between git and github?
+Git = The tool that tracks your code changes. 
+GitHub = The website where you store and share your Git projects with others.
+
+
