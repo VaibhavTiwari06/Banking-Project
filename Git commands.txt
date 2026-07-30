@@ -1,0 +1,14 @@
+git init
+
+git add "File Name"
+
+git commit -m "Comment"
+
+git log --online
+
+git branch -M main
+ 
+git remote add origin https://github.com/VaibhavTiwari06/Banking-Project.git
+
+git push -u origin main
+
