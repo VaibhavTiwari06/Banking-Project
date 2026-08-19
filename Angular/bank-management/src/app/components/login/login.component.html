@@ -1,0 +1,12 @@
+<form class="login-card" [formGroup]="form" (ngSubmit)="submit()">
+  <h3>Customer login</h3>
+  <label>
+    Username
+    <input formControlName="username" placeholder="demo" />
+  </label>
+  <label>
+    Password
+    <input type="password" formControlName="password" placeholder="demo123" />
+  </label>
+  <button type="submit">Login</button>
+</form>

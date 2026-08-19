@@ -1,0 +1,24 @@
+<form class="account-form" [formGroup]="form" (ngSubmit)="submit()">
+  <h3>Create new account</h3>
+
+  <label>
+    Account holder
+    <input formControlName="accountHolder" placeholder="Enter name" />
+  </label>
+
+  <label>
+    Initial balance
+    <input type="number" formControlName="balance" min="0" />
+  </label>
+
+  <label>
+    Account type
+    <select formControlName="accountType">
+      <option value="Savings">Savings</option>
+      <option value="Current">Current</option>
+      <option value="Fixed Deposit">Fixed Deposit</option>
+    </select>
+  </label>
+
+  <button type="submit">Add account</button>
+</form>

@@ -1,0 +1,49 @@
+<section class="account-list">
+  <div class="list-header">
+    <h3>Accounts overview</h3>
+    <span>{{ accounts.length }} active accounts</span>
+  </div>
+
+  <div *ngIf="!isLoggedIn" class="login-prompt">
+    Login to view full account details, transfer funds, and withdraw money.
+  </div>
+
+  <div *ngIf="accounts.length === 0" class="empty-state">
+    No accounts yet. Create one to get started.
+  </div>
+
+  <div *ngIf="accounts.length > 0" class="cards">
+    <article class="account-card" *ngFor="let account of accounts">
+      <div class="top-row">
+        <strong>{{ account.accountHolder }}</strong>
+        <span class="pill">{{ account.accountType }}</span>
+      </div>
+      <p class="account-number">{{ account.accountNumber | accountNumber: isLoggedIn }}</p>
+      <p class="balance">Balance: ₹{{ account.balance | number }}</p>
+    </article>
+  </div>
+
+  <div *ngIf="isLoggedIn" class="actions">
+    <div class="action-card">
+      <h4>Transfer funds</h4>
+      <input [(ngModel)]="transferFrom" placeholder="From account number" />
+      <input [(ngModel)]="transferTo" placeholder="To account number" />
+      <input type="number" [(ngModel)]="transferAmount" placeholder="Amount" />
+      <button type="button" (click)="transfer()">Transfer</button>
+    </div>
+
+    <div class="action-card">
+      <h4>Withdraw funds</h4>
+      <input [(ngModel)]="withdrawAccount" placeholder="Account number" />
+      <input type="number" [(ngModel)]="withdrawAmount" placeholder="Amount" />
+      <button type="button" (click)="withdraw()">Withdraw</button>
+    </div>
+  </div>
+
+  <div *ngIf="notifications.length > 0" class="notification-box">
+    <h4>Notifications</h4>
+    <ul>
+      <li *ngFor="let notification of notifications">{{ notification }}</li>
+    </ul>
+  </div>
+</section>

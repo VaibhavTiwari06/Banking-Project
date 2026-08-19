@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+    <title>Notes App</title>
+
+</head>
+
+<body>
+
+    <h1>My Notes</h1>
+
+
+    <!-- ADD NOTE -->
+
+    <form action="/" method="POST">
+
+        <input
+            type="text"
+            name="noteContent"
+            placeholder="Enter your note"
+            required
+        >
+
+        <button type="submit">
+            Add Note
+        </button>
+
+    </form>
+
+
+    <hr>
+
+
+    <!-- DISPLAY NOTES -->
+
+    <% data.forEach(note => { %>
+
+        <div>
+
+            <p>
+                <%= note.noteContent %>
+            </p>
+
+
+            <!-- UPDATE -->
+
+            <form action="/update" method="POST">
+
+                <input
+                    type="hidden"
+                    name="noteId"
+                    value="<%= note._id %>"
+                >
+
+                <input
+                    type="text"
+                    name="noteContent"
+                    value="<%= note.noteContent %>"
+                    required
+                >
+
+                <button type="submit">
+                    Update
+                </button>
+
+            </form>
+
+
+            <!-- DELETE -->
+
+            <form action="/delete" method="POST">
+
+                <input
+                    type="hidden"
+                    name="noteId"
+                    value="<%= note._id %>"
+                >
+
+                <button type="submit">
+                    Delete
+                </button>
+
+            </form>
+
+        </div>
+
+        <hr>
+
+    <% }) %>
+
+</body>
+</html>

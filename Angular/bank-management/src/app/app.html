@@ -1,0 +1,22 @@
+<main class="shell">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Secure banking dashboard</p>
+      <h1>{{ title() }}</h1>
+      <p class="hero-text">Manage accounts, transfer funds instantly, and withdraw money securely.</p>
+    </div>
+
+    <button class="login-toggle" type="button" (click)="toggleLogin()">
+      {{ isLoggedIn ? 'Logged in' : 'Login' }}
+    </button>
+  </section>
+
+  <section *ngIf="showLogin" class="login-panel">
+    <app-login (loginSuccess)="onLoginSuccess($event)"></app-login>
+  </section>
+
+  <section class="content-grid">
+    <app-account-form (accountAdded)="onAccountAdded($event)"></app-account-form>
+    <app-account-list [accounts]="accounts" [isLoggedIn]="isLoggedIn"></app-account-list>
+  </section>
+</main>

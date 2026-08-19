@@ -1,0 +1,25 @@
+# Employee Database
+
+ID: 101 | Name: Rahul | Role: Developer | Salary: 45000
+ID: 102 | Name: Priya | Role: Tester | Salary: 40000
+ID: 103 | Name: Amit | Role: Developer | Salary: 55000
+ID: 104 | Name: Neha | Role: Manager | Salary: 70000
+ID: 105 | Name: Rohit | Role: Developer | Salary: 50000
+
+# Interns
+
+ID: 106 | Name: Anjali | Role: Intern | Salary: 20000
+ID: 107 | Name: Karan | Role: Intern | Salary: 18000
+ID: 108 | Name: Sneha | Role: Tester | Salary: 42000
+
+# Project Information
+
+Project: Banking Application
+Technology: Java, Spring Boot
+Database: PostgreSQL
+Status: Active
+
+Project: E-Commerce Application
+Technology: Python, Django
+Database: MySQL
+Status: Completed
