@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn spring-boot:run -q)",
+      "Bash(echo \"transaction-service PID: $!\")",
+      "Bash(echo \"account-service PID: $!\")",
+      "Bash(curl -s http://localhost:8081/actuator/health)",
+      "Bash(tail -30 /tmp/transaction-service.log 2>&1)",
+      "Read(//tmp/**)"
+    ]
+  }
+}

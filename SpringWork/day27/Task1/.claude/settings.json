@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(java -version)",
+      "Bash(mvn -version)",
+      "Bash(mkdir -p \"c:/Users/VaibhavTiwari/Traning/SpringWork/day27/src/main/java/com/microservices/userservice/model\" \"c:/Users/VaibhavTiwari/Traning/SpringWork/day27/src/main/java/com/microservices/userservice/repository\" \"c:/Users/VaibhavTiwari/Traning/SpringWork/day27/src/main/java/com/microservices/userservice/service\" \"c:/Users/VaibhavTiwari/Traning/SpringWork/day27/src/main/java/com/microservices/userservice/controller\" \"c:/Users/VaibhavTiwari/Traning/SpringWork/day27/src/main/java/com/microservices/userservice/exception\" \"c:/Users/VaibhavTiwari/Traning/SpringWork/day27/src/main/resources\" \"c:/Users/VaibhavTiwari/Traning/SpringWork/day27/src/test/java/com/microservices/userservice\")",
+      "Bash(mvn clean *)",
+      "Bash(netstat -ano)",
+      "Bash(mvn -q spring-boot:run)",
+      "Bash(echo \"PID=$!\")",
+      "Bash(break)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\VaibhavTiwari\\Traning\\SpringWork\\day27\\src\\main\\java\\com\\microservices\\userservice"
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+com\microservices\userservice\repository\UserRepository.class
+com\microservices\userservice\exception\GlobalExceptionHandler.class
+com\microservices\userservice\exception\UserNotFoundException.class
+com\microservices\userservice\DataSeeder.class
+com\microservices\userservice\model\User.class
+com\microservices\userservice\controller\UserController.class
+com\microservices\userservice\UserserviceApplication.class
+com\microservices\userservice\service\UserService.class

@@ -1,0 +1,699 @@
+
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Banking Microservices — Architecture</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"Segoe UI",system-ui,sans-serif;font-size:14px;line-height:1.7;background:#f7f8fa;color:#1f2328}
+  .page{max-width:900px;margin:0 auto;padding:40px 24px 60px}
+
+  /* typography */
+  h1{font-size:26px;font-weight:800;color:#0f1923;margin-bottom:6px}
+  h2{font-size:18px;font-weight:700;color:#1a3a5c;margin:48px 0 14px;padding-bottom:6px;border-bottom:2px solid #dbeafe}
+  h3{font-size:14px;font-weight:700;color:#2563eb;margin:24px 0 8px;text-transform:uppercase;letter-spacing:.05em}
+  p{margin:8px 0;color:#374151}
+  ul{padding-left:22px;margin:6px 0}
+  li{margin:4px 0}
+  code{font-family:"SFMono-Regular",Consolas,monospace;font-size:12px;background:#e8edf2;border-radius:3px;padding:1px 5px}
+  pre{background:#0f1923;color:#e2e8f0;border-radius:8px;padding:16px 18px;font-size:12px;font-family:"SFMono-Regular",Consolas,monospace;overflow-x:auto;margin:10px 0;line-height:1.7}
+
+  /* chips */
+  .chip{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:12px;margin:2px}
+  .green{background:#dcfce7;color:#166534}
+  .blue {background:#dbeafe;color:#1e40af}
+  .red  {background:#fee2e2;color:#991b1b}
+  .purple{background:#f3e8ff;color:#6b21a8}
+  .yellow{background:#fef9c3;color:#854d0e}
+  .gray {background:#f1f5f9;color:#475569}
+
+  /* tables */
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:12px 0}
+  th{background:#1a3a5c;color:#fff;padding:9px 12px;text-align:left;font-weight:600}
+  td{border:1px solid #e2e8f0;padding:8px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#f8fafc}
+
+  /* diagram cards */
+  .diagram{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:24px;margin:16px 0;overflow-x:auto}
+  .diagram-title{font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px}
+
+  /* warning box */
+  .warn{background:#fef9c3;border-left:4px solid #f59e0b;border-radius:4px;padding:12px 16px;font-size:13px;margin:12px 0}
+  .warn strong{color:#92400e}
+
+  /* two-col */
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:12px 0}
+  .box{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:16px}
+  .box h4{font-size:13px;font-weight:700;margin-bottom:8px;color:#1a3a5c}
+
+  /* toc */
+  .toc{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:20px 24px;margin:20px 0}
+  .toc h3{margin-top:0;margin-bottom:10px;color:#1a3a5c;text-transform:none;letter-spacing:0;font-size:15px}
+  .toc ol{padding-left:20px}
+  .toc li{margin:4px 0;font-size:13px;color:#2563eb}
+
+  /* hero */
+  .hero{background:linear-gradient(135deg,#1a3a5c 0%,#1e40af 100%);color:#fff;border-radius:12px;padding:32px;margin-bottom:32px}
+  .hero h1{color:#fff;font-size:28px}
+  .hero p{color:#bfdbfe;margin-top:8px}
+  .stack-chips{margin-top:14px}
+
+  svg text{font-family:-apple-system,"Segoe UI",system-ui,sans-serif}
+
+  footer{margin-top:48px;padding-top:14px;border-top:1px solid #e2e8f0;text-align:center;font-size:12px;color:#94a3b8}
+</style>
+</head>
+<body>
+<div class="page">
+
+
+<div class="hero">
+  <h1>Banking Microservices</h1>
+  <p>Architecture &amp; Design Document — Task1 + Task2</p>
+  <div class="stack-chips">
+    <span class="chip blue">Spring Boot 3.3.5</span>
+    <span class="chip blue">Spring Cloud 2023.0.3</span>
+    <span class="chip blue">Java 21</span>
+    <span class="chip purple">Resilience4j 2.1.0</span>
+    <span class="chip green">WebFlux / Reactive</span>
+  </div>
+</div>
+
+
+<div class="toc">
+  <h3>Table of Contents</h3>
+  <ol>
+    <li>Project Overview</li>
+    <li>Service Port Map</li>
+    <li>High-Level Architecture Diagram</li>
+    <li>Data Flow Diagrams</li>
+    <li>Gateway Route Flow</li>
+    <li>Circuit Breaker</li>
+    <li>JWT Authentication Filter</li>
+    <li>Request Aggregation — Dashboard</li>
+    <li>Project File Structure</li>
+    <li>All API Endpoints</li>
+    <li>Known Limitations</li>
+  </ol>
+</div>
+
+
+<h2>1. Project Overview</h2>
+<p>A banking microservices system split into two Maven projects inside <code>day27/</code>. All client traffic flows through a single API Gateway which handles authentication, routing, resilience, and aggregation.</p>
+<div class="two-col">
+  <div class="box">
+    <h4>Task1 — user-service</h4>
+    <p>Source of truth for <strong>User</strong> data (name, email, balance). Spring MVC + H2 + JPA. Pre-seeded with Raj Sharma and Jane Doe via <code>DataSeeder</code>.</p>
+  </div>
+  <div class="box">
+    <h4>Task2 — banking-microservices</h4>
+    <p>Maven multi-module project containing <strong>account-service</strong>, <strong>transaction-service</strong>, and <strong>gateway-service</strong>. Spring Cloud Gateway + Resilience4j.</p>
+  </div>
+</div>
+
+
+<h2>2. Service Port Map</h2>
+<div class="diagram">
+  <svg width="820" height="110">
+    
+    <rect x="10" y="20" width="170" height="70" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"></rect>
+    <text x="95" y="46" text-anchor="middle" font-weight="700" font-size="13" fill="#1e40af">user-service</text>
+    <text x="95" y="62" text-anchor="middle" font-size="12" fill="#1e40af">port 8081</text>
+    <text x="95" y="78" text-anchor="middle" font-size="11" fill="#3b82f6">H2 · JPA · Task1</text>
+    
+    <rect x="220" y="20" width="170" height="70" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"></rect>
+    <text x="305" y="46" text-anchor="middle" font-weight="700" font-size="13" fill="#166534">account-service</text>
+    <text x="305" y="62" text-anchor="middle" font-size="12" fill="#166534">port 8082</text>
+    <text x="305" y="78" text-anchor="middle" font-size="11" fill="#22c55e">Spring MVC</text>
+    
+    <rect x="430" y="20" width="170" height="70" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.5"></rect>
+    <text x="515" y="46" text-anchor="middle" font-weight="700" font-size="13" fill="#854d0e">transaction-service</text>
+    <text x="515" y="62" text-anchor="middle" font-size="12" fill="#854d0e">port 8083</text>
+    <text x="515" y="78" text-anchor="middle" font-size="11" fill="#a16207">In-memory Map</text>
+    
+    <rect x="640" y="20" width="170" height="70" rx="8" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"></rect>
+    <text x="725" y="46" text-anchor="middle" font-weight="700" font-size="13" fill="#6b21a8">gateway-service</text>
+    <text x="725" y="62" text-anchor="middle" font-size="12" fill="#6b21a8">port 8085</text>
+    <text x="725" y="78" text-anchor="middle" font-size="11" fill="#9333ea">WebFlux · SCG</text>
+  </svg>
+</div>
+
+
+<h2>3. High-Level Architecture Diagram</h2>
+<div class="diagram">
+  <div class="diagram-title">Complete System — Client to Services</div>
+  <svg width="820" height="500">
+    <defs>
+      <marker id="arr">
+        <path d="M0,0 L0,6 L8,3 z" fill="#475569"></path>
+      </marker>
+      <marker id="arr-red">
+        <path d="M0,0 L0,6 L8,3 z" fill="#dc2626"></path>
+      </marker>
+      <marker id="arr-blue">
+        <path d="M0,0 L0,6 L8,3 z" fill="#2563eb"></path>
+      </marker>
+      <marker id="arr-green">
+        <path d="M0,0 L0,6 L8,3 z" fill="#16a34a"></path>
+      </marker>
+      <marker id="arr-purple">
+        <path d="M0,0 L0,6 L8,3 z" fill="#9333ea"></path>
+      </marker>
+    </defs>
+
+    
+    <rect x="310" y="10" width="200" height="48" rx="8" fill="#0f1923" stroke="#334155" stroke-width="1.5"></rect>
+    <text x="410" y="30" text-anchor="middle" font-weight="700" font-size="13" fill="#f8fafc">CLIENT</text>
+    <text x="410" y="48" text-anchor="middle" font-size="11" fill="#94a3b8">Postman / Browser</text>
+
+    
+    <line x1="410" y1="58" x2="410" y2="100" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"></line>
+    <text x="420" y="82" font-size="10" fill="#64748b">HTTP + Bearer token</text>
+
+    
+    <rect x="80" y="100" width="660" height="210" rx="10" fill="#faf5ff" stroke="#9333ea" stroke-width="2"></rect>
+    <text x="410" y="122" text-anchor="middle" font-weight="700" font-size="14" fill="#6b21a8">gateway-service  :8085</text>
+
+    
+    <rect x="150" y="132" width="520" height="44" rx="6" fill="#f3e8ff" stroke="#c084fc" stroke-width="1.5"></rect>
+    <text x="410" y="150" text-anchor="middle" font-weight="700" font-size="12" fill="#6b21a8">JwtAuthFilter  (GlobalFilter)</text>
+    <text x="410" y="166" text-anchor="middle" font-size="11" fill="#7c3aed">Checks: Authorization header starts with "Bearer "  →  missing = 401 Unauthorized</text>
+
+    
+    <line x1="672" y1="154" x2="760" y2="154" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arr-red)"></line>
+    <rect x="760" y="138" width="50" height="28" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1"></rect>
+    <text x="785" y="154" text-anchor="middle" font-weight="700" font-size="11" fill="#991b1b">401</text>
+
+    
+    <rect x="150" y="188" width="520" height="106" rx="6" fill="#fff" stroke="#e2e8f0" stroke-width="1.5"></rect>
+    <text x="180" y="208" font-weight="700" font-size="11" fill="#1a3a5c">RouteConfig  (Java DSL)</text>
+
+    
+    <rect x="162" y="214" width="140" height="22" rx="3" fill="#eff6ff"></rect>
+    <text x="170" y="229" font-size="11" fill="#1e40af">/users/**</text>
+    <line x1="302" y1="225" x2="340" y2="225" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"></line>
+    <text x="344" y="229" font-size="11" fill="#374151">no filter → :8081</text>
+
+    <rect x="162" y="240" width="140" height="22" rx="3" fill="#f0fdf4"></rect>
+    <text x="170" y="255" font-size="11" fill="#166534">/account/**</text>
+    <line x1="302" y1="251" x2="340" y2="251" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arr-green)"></line>
+    <text x="344" y="255" font-size="11" fill="#374151">stripPrefix(1) → :8082</text>
+
+    <rect x="162" y="266" width="140" height="22" rx="3" fill="#fefce8"></rect>
+    <text x="170" y="281" font-size="11" fill="#854d0e">/transaction/**</text>
+    <line x1="302" y1="277" x2="340" y2="277" stroke="#ca8a04" stroke-width="1.5" marker-end="url(#arr)"></line>
+    <text x="344" y="277" font-size="11" fill="#374151">stripPrefix(1) + CircuitBreaker → :8083</text>
+
+    <rect x="162" y="214" width="0" height="0"></rect>
+    
+    <rect x="510" y="214" width="145" height="22" rx="3" fill="#fdf4ff"></rect>
+    <text x="518" y="229" font-size="11" fill="#6b21a8">/dashboard/**</text>
+    <line x1="518" y1="240" x2="518" y2="262" stroke="#9333ea" stroke-width="1.5" marker-end="url(#arr-purple)"></line>
+    <text x="528" y="255" font-size="10" fill="#7c3aed">DashboardController</text>
+    <text x="528" y="268" font-size="10" fill="#7c3aed">WebClient fan-out</text>
+
+    
+    
+    <rect x="20" y="360" width="160" height="80" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"></rect>
+    <text x="100" y="382" text-anchor="middle" font-weight="700" font-size="13" fill="#1e40af">user-service</text>
+    <text x="100" y="398" text-anchor="middle" font-size="11" fill="#2563eb">:8081</text>
+    <text x="100" y="414" text-anchor="middle" font-size="10" fill="#3b82f6">UserController</text>
+    <text x="100" y="428" text-anchor="middle" font-size="10" fill="#3b82f6">H2 + JPA</text>
+
+    
+    <rect x="220" y="360" width="160" height="80" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"></rect>
+    <text x="300" y="382" text-anchor="middle" font-weight="700" font-size="13" fill="#166534">account-service</text>
+    <text x="300" y="398" text-anchor="middle" font-size="11" fill="#16a34a">:8082</text>
+    <text x="300" y="414" text-anchor="middle" font-size="10" fill="#22c55e">AccountController</text>
+    <text x="300" y="428" text-anchor="middle" font-size="10" fill="#22c55e">RestTemplate</text>
+
+    
+    <rect x="430" y="360" width="160" height="80" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.5"></rect>
+    <text x="510" y="382" text-anchor="middle" font-weight="700" font-size="13" fill="#854d0e">transaction-svc</text>
+    <text x="510" y="398" text-anchor="middle" font-size="11" fill="#ca8a04">:8083</text>
+    <text x="510" y="414" text-anchor="middle" font-size="10" fill="#a16207">TransactionCtrl</text>
+    <text x="510" y="428" text-anchor="middle" font-size="10" fill="#a16207">ConcurrentHashMap</text>
+
+    
+    <rect x="640" y="360" width="160" height="80" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"></rect>
+    <text x="720" y="382" text-anchor="middle" font-weight="700" font-size="13" fill="#991b1b">Fallback</text>
+    <text x="720" y="398" text-anchor="middle" font-size="11" fill="#dc2626">FallbackController</text>
+    <text x="720" y="414" text-anchor="middle" font-size="10" fill="#ef4444">/fallback/transaction</text>
+    <text x="720" y="428" text-anchor="middle" font-size="10" fill="#ef4444">CB OPEN response</text>
+
+    
+    <line x1="200" y1="310" x2="100" y2="360" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr-blue)"></line>
+    <line x1="320" y1="310" x2="300" y2="360" stroke="#16a34a" stroke-width="1.5" marker-end="url(#arr-green)"></line>
+    <line x1="440" y1="310" x2="510" y2="360" stroke="#ca8a04" stroke-width="1.5" marker-end="url(#arr)"></line>
+    <line x1="640" y1="310" x2="720" y2="360" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arr-red)"></line>
+
+    
+    <path d="M 220 400 Q 160 460 160 460 Q 160 460 100 440" stroke="#6366f1" stroke-width="1.5" fill="none" marker-end="url(#arr-blue)"></path>
+    <text x="128" y="468" font-size="10" fill="#6366f1">balance lookup</text>
+
+    
+    <line x1="518" y1="310" x2="300" y2="360" stroke="#9333ea" stroke-width="1.2" marker-end="url(#arr-purple)"></line>
+    <line x1="518" y1="310" x2="510" y2="360" stroke="#9333ea" stroke-width="1.2" marker-end="url(#arr-purple)"></line>
+  </svg>
+</div>
+
+
+<h2>4. Data Flow Diagrams</h2>
+
+<h3>4.1 Account Balance Flow</h3>
+<div class="diagram">
+  <svg width="780" height="130">
+    <defs>
+      <marker id="a1"><path d="M0,0 L0,6 L8,3 z" fill="#475569"></path></marker>
+    </defs>
+    
+    <rect x="10" y="40" width="120" height="50" rx="6" fill="#0f1923"></rect>
+    <text x="70" y="62" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">Client</text>
+    <text x="70" y="78" text-anchor="middle" font-size="10" fill="#94a3b8">GET /account/1/balance</text>
+
+    <rect x="180" y="40" width="130" height="50" rx="6" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"></rect>
+    <text x="245" y="62" text-anchor="middle" font-size="12" font-weight="700" fill="#6b21a8">Gateway</text>
+    <text x="245" y="78" text-anchor="middle" font-size="10" fill="#7c3aed">stripPrefix(1) :8085</text>
+
+    <rect x="360" y="40" width="130" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"></rect>
+    <text x="425" y="62" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">account-svc</text>
+    <text x="425" y="78" text-anchor="middle" font-size="10" fill="#22c55e">GET /1/balance :8082</text>
+
+    <rect x="540" y="40" width="130" height="50" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"></rect>
+    <text x="605" y="62" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">user-svc</text>
+    <text x="605" y="78" text-anchor="middle" font-size="10" fill="#3b82f6">GET /users/1 :8081</text>
+
+    
+    <line x1="130" y1="65" x2="178" y2="65" stroke="#475569" stroke-width="1.5" marker-end="url(#a1)"></line>
+    <line x1="310" y1="65" x2="358" y2="65" stroke="#475569" stroke-width="1.5" marker-end="url(#a1)"></line>
+    <line x1="490" y1="65" x2="538" y2="65" stroke="#475569" stroke-width="1.5" marker-end="url(#a1)"></line>
+
+    
+    <text x="154" y="58" text-anchor="middle" font-size="9" fill="#64748b">JWT ✓</text>
+    <text x="334" y="58" text-anchor="middle" font-size="9" fill="#64748b">stripped</text>
+    <text x="514" y="58" text-anchor="middle" font-size="9" fill="#64748b">RestTemplate</text>
+
+    
+    <path d="M 605 90 Q 605 115 70 115 Q 70 115 70 92" stroke="#16a34a" stroke-width="1.2" fill="none" marker-end="url(#a1)"></path>
+    <text x="340" y="128" text-anchor="middle" font-size="10" fill="#16a34a">Response: 2000 (balance)</text>
+  </svg>
+</div>
+
+<h3>4.2 Transaction Flow with Circuit Breaker</h3>
+<div class="diagram">
+  <svg width="780" height="180">
+    <defs>
+      <marker id="a2"><path d="M0,0 L0,6 L8,3 z" fill="#475569"></path></marker>
+      <marker id="a2r"><path d="M0,0 L0,6 L8,3 z" fill="#dc2626"></path></marker>
+      <marker id="a2g"><path d="M0,0 L0,6 L8,3 z" fill="#16a34a"></path></marker>
+    </defs>
+
+    <rect x="10" y="30" width="120" height="50" rx="6" fill="#0f1923"></rect>
+    <text x="70" y="52" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">Client</text>
+    <text x="70" y="68" text-anchor="middle" font-size="10" fill="#94a3b8">GET /transaction/1</text>
+
+    <rect x="180" y="30" width="130" height="50" rx="6" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"></rect>
+    <text x="245" y="52" text-anchor="middle" font-size="12" font-weight="700" fill="#6b21a8">Gateway</text>
+    <text x="245" y="68" text-anchor="middle" font-size="10" fill="#7c3aed">stripPrefix + CB</text>
+
+    
+    <polygon points="380,55 420,30 460,55 420,80" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.5"></polygon>
+    <text x="420" y="52" text-anchor="middle" font-size="10" font-weight="700" fill="#854d0e">CB</text>
+    <text x="420" y="66" text-anchor="middle" font-size="9" fill="#a16207">State?</text>
+
+    
+    <rect x="530" y="30" width="130" height="50" rx="6" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.5"></rect>
+    <text x="595" y="52" text-anchor="middle" font-size="12" font-weight="700" fill="#854d0e">txn-svc :8083</text>
+    <text x="595" y="68" text-anchor="middle" font-size="10" fill="#a16207">ConcurrentHashMap</text>
+    <line x1="460" y1="55" x2="528" y2="55" stroke="#16a34a" stroke-width="1.5" marker-end="url(#a2g)"></line>
+    <text x="494" y="48" text-anchor="middle" font-size="9" fill="#16a34a">CLOSED</text>
+
+    
+    <rect x="530" y="120" width="130" height="50" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"></rect>
+    <text x="595" y="142" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">Fallback</text>
+    <text x="595" y="158" text-anchor="middle" font-size="10" fill="#ef4444">"Service unavailable"</text>
+    <line x1="420" y1="80" x2="420" y2="145" stroke="#dc2626" stroke-width="1.5" marker-end="url(#a2r)"></line>
+    <line x1="420" y1="145" x2="528" y2="145" stroke="#dc2626" stroke-width="1.5" marker-end="url(#a2r)"></line>
+    <text x="432" y="118" font-size="9" fill="#dc2626">OPEN</text>
+
+    <line x1="130" y1="55" x2="178" y2="55" stroke="#475569" stroke-width="1.5" marker-end="url(#a2)"></line>
+    <line x1="310" y1="55" x2="378" y2="55" stroke="#475569" stroke-width="1.5" marker-end="url(#a2)"></line>
+  </svg>
+</div>
+
+<h3>4.3 Dashboard Aggregation Flow</h3>
+<div class="diagram">
+  <svg width="780" height="200">
+    <defs>
+      <marker id="a3"><path d="M0,0 L0,6 L8,3 z" fill="#475569"></path></marker>
+      <marker id="a3p"><path d="M0,0 L0,6 L8,3 z" fill="#9333ea"></path></marker>
+      <marker id="a3g"><path d="M0,0 L0,6 L8,3 z" fill="#16a34a"></path></marker>
+    </defs>
+
+    <rect x="10" y="80" width="120" height="50" rx="6" fill="#0f1923"></rect>
+    <text x="70" y="102" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">Client</text>
+    <text x="70" y="118" text-anchor="middle" font-size="10" fill="#94a3b8">GET /dashboard/1</text>
+
+    <line x1="130" y1="105" x2="178" y2="105" stroke="#475569" stroke-width="1.5" marker-end="url(#a3)"></line>
+
+    <rect x="180" y="80" width="140" height="50" rx="6" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"></rect>
+    <text x="250" y="100" text-anchor="middle" font-size="12" font-weight="700" fill="#6b21a8">DashboardCtrl</text>
+    <text x="250" y="116" text-anchor="middle" font-size="10" fill="#7c3aed">Mono.zip() parallel</text>
+
+    
+    <line x1="320" y1="95" x2="400" y2="40" stroke="#9333ea" stroke-width="1.5" marker-end="url(#a3p)"></line>
+    <text x="350" y="58" font-size="9" fill="#9333ea">WebClient</text>
+
+    
+    <line x1="320" y1="115" x2="400" y2="160" stroke="#9333ea" stroke-width="1.5" marker-end="url(#a3p)"></line>
+    <text x="350" y="148" font-size="9" fill="#9333ea">WebClient</text>
+
+    
+    <rect x="400" y="14" width="140" height="50" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"></rect>
+    <text x="470" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">account-svc</text>
+    <text x="470" y="52" text-anchor="middle" font-size="10" fill="#22c55e">GET /1/balance → 2000</text>
+
+    
+    <rect x="400" y="136" width="140" height="50" rx="6" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.5"></rect>
+    <text x="470" y="158" text-anchor="middle" font-size="12" font-weight="700" fill="#854d0e">txn-svc</text>
+    <text x="470" y="174" text-anchor="middle" font-size="10" fill="#a16207">GET /1 → [TXN1001...]</text>
+
+    
+    <line x1="540" y1="39" x2="610" y2="90" stroke="#16a34a" stroke-width="1.5" marker-end="url(#a3g)"></line>
+    <line x1="540" y1="161" x2="610" y2="115" stroke="#ca8a04" stroke-width="1.5" marker-end="url(#a3)"></line>
+
+    
+    <rect x="612" y="70" width="158" height="70" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"></rect>
+    <text x="691" y="90" text-anchor="middle" font-size="11" font-weight="700" fill="#166534">Merged Response</text>
+    <text x="691" y="106" text-anchor="middle" font-size="10" fill="#374151">accountId, balance,</text>
+    <text x="691" y="120" text-anchor="middle" font-size="10" fill="#374151">transactions[ ]</text>
+
+    
+    <rect x="336" y="90" width="55" height="22" rx="3" fill="#e0e7ff"></rect>
+    <text x="363" y="105" text-anchor="middle" font-size="9" font-weight="700" fill="#4338ca">PARALLEL</text>
+  </svg>
+</div>
+
+
+<h2>5. Gateway Route Flow</h2>
+<div class="diagram">
+  <svg width="780" height="300">
+    <defs>
+      <marker id="a4"><path d="M0,0 L0,6 L8,3 z" fill="#475569"></path></marker>
+      <marker id="a4r"><path d="M0,0 L0,6 L8,3 z" fill="#dc2626"></path></marker>
+      <marker id="a4b"><path d="M0,0 L0,6 L8,3 z" fill="#2563eb"></path></marker>
+      <marker id="a4g"><path d="M0,0 L0,6 L8,3 z" fill="#16a34a"></path></marker>
+      <marker id="a4y"><path d="M0,0 L0,6 L8,3 z" fill="#ca8a04"></path></marker>
+      <marker id="a4p"><path d="M0,0 L0,6 L8,3 z" fill="#9333ea"></path></marker>
+    </defs>
+
+    
+    <rect x="300" y="10" width="180" height="40" rx="6" fill="#0f1923"></rect>
+    <text x="390" y="35" text-anchor="middle" font-size="12" font-weight="700" fill="#f8fafc">Incoming Request</text>
+
+    
+    <polygon points="390,75 440,55 490,75 440,95" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"></polygon>
+    <text x="440" y="73" text-anchor="middle" font-size="11" font-weight="700" fill="#6b21a8">JWT?</text>
+    <line x1="390" y1="50" x2="390" y2="72" stroke="#475569" stroke-width="1.5" marker-end="url(#a4)"></line>
+    <line x1="390" y1="72" x2="438" y2="72" stroke="#475569" stroke-width="1"></line>
+
+    
+    <line x1="490" y1="75" x2="560" y2="75" stroke="#dc2626" stroke-width="1.5" marker-end="url(#a4r)"></line>
+    <rect x="562" y="60" width="80" height="30" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1"></rect>
+    <text x="602" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">401</text>
+    <text x="522" y="68" font-size="9" fill="#dc2626">No Bearer</text>
+
+    
+    <polygon points="390,145 460,115 530,145 460,175" fill="#fff" stroke="#475569" stroke-width="1.5"></polygon>
+    <text x="460" y="143" text-anchor="middle" font-size="11" font-weight="700" fill="#1f2328">Route</text>
+    <text x="460" y="157" text-anchor="middle" font-size="11" font-weight="700" fill="#1f2328">Match</text>
+    <line x1="440" y1="95" x2="440" y2="142" stroke="#475569" stroke-width="1.5" marker-end="url(#a4)"></line>
+
+    
+    <line x1="390" y1="145" x2="100" y2="145" stroke="#2563eb" stroke-width="1.5" marker-end="url(#a4b)"></line>
+    <rect x="10" y="130" width="90" height="30" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1"></rect>
+    <text x="55" y="150" text-anchor="middle" font-size="10" font-weight="700" fill="#1e40af">/users/**</text>
+    <line x1="55" y1="160" x2="55" y2="200" stroke="#2563eb" stroke-width="1.5" marker-end="url(#a4b)"></line>
+    <rect x="10" y="200" width="90" height="40" rx="4" fill="#eff6ff"></rect>
+    <text x="55" y="217" text-anchor="middle" font-size="10" fill="#1e40af">No filter</text>
+    <text x="55" y="230" text-anchor="middle" font-size="10" fill="#1e40af">→ :8081</text>
+
+    
+    <line x1="420" y1="175" x2="280" y2="220" stroke="#16a34a" stroke-width="1.5" marker-end="url(#a4g)"></line>
+    <rect x="210" y="220" width="110" height="50" rx="4" fill="#f0fdf4" stroke="#16a34a" stroke-width="1"></rect>
+    <text x="265" y="238" text-anchor="middle" font-size="10" font-weight="700" fill="#166534">/account/**</text>
+    <text x="265" y="252" text-anchor="middle" font-size="10" fill="#166534">stripPrefix(1)</text>
+    <text x="265" y="264" text-anchor="middle" font-size="10" fill="#16a34a">→ :8082</text>
+
+    
+    <line x1="460" y1="175" x2="460" y2="220" stroke="#ca8a04" stroke-width="1.5" marker-end="url(#a4y)"></line>
+    <rect x="390" y="220" width="130" height="60" rx="4" fill="#fefce8" stroke="#ca8a04" stroke-width="1"></rect>
+    <text x="455" y="238" text-anchor="middle" font-size="10" font-weight="700" fill="#854d0e">/transaction/**</text>
+    <text x="455" y="252" text-anchor="middle" font-size="10" fill="#a16207">stripPrefix(1)</text>
+    <text x="455" y="264" text-anchor="middle" font-size="10" fill="#a16207">+ CircuitBreaker</text>
+    <text x="455" y="276" text-anchor="middle" font-size="10" fill="#ca8a04">→ :8083</text>
+
+    
+    <line x1="500" y1="175" x2="640" y2="220" stroke="#9333ea" stroke-width="1.5" marker-end="url(#a4p)"></line>
+    <rect x="570" y="220" width="130" height="50" rx="4" fill="#fdf4ff" stroke="#9333ea" stroke-width="1"></rect>
+    <text x="635" y="238" text-anchor="middle" font-size="10" font-weight="700" fill="#6b21a8">/dashboard/**</text>
+    <text x="635" y="252" text-anchor="middle" font-size="10" fill="#7c3aed">DashboardController</text>
+    <text x="635" y="264" text-anchor="middle" font-size="10" fill="#9333ea">WebClient :8082+:8083</text>
+  </svg>
+</div>
+
+
+<h3>Why stripPrefix(1)?</h3>
+<div class="two-col">
+  <div class="box">
+    <h4>❌ Without stripPrefix</h4>
+    <pre style="font-size:11px">Client:   /account/1/balance
+Gateway:  /account/1/balance →
+Service:  @RequestMapping("/account")
+          GET /{id}/balance
+          ↑ duplicated prefix!</pre>
+  </div>
+  <div class="box">
+    <h4>✅ With stripPrefix(1)</h4>
+    <pre style="font-size:11px">Client:   /account/1/balance
+Gateway:  strips "/account"
+Forwards: /1/balance →
+Service:  GET /{id}/balance
+          ↑ clean, no duplication</pre>
+  </div>
+</div>
+
+
+<h2>6. Circuit Breaker</h2>
+<div class="diagram">
+  <div class="diagram-title">Resilience4j transactionCB — State Machine</div>
+  <svg width="700" height="160">
+    <defs>
+      <marker id="a5"><path d="M0,0 L0,6 L8,3 z" fill="#475569"></path></marker>
+    </defs>
+
+    
+    <circle cx="120" cy="80" r="60" fill="#dcfce7" stroke="#16a34a" stroke-width="2"></circle>
+    <text x="120" y="75" text-anchor="middle" font-weight="700" font-size="14" fill="#166534">CLOSED</text>
+    <text x="120" y="92" text-anchor="middle" font-size="11" fill="#16a34a">Normal</text>
+
+    
+    <circle cx="400" cy="80" r="60" fill="#fee2e2" stroke="#dc2626" stroke-width="2"></circle>
+    <text x="400" y="75" text-anchor="middle" font-weight="700" font-size="14" fill="#991b1b">OPEN</text>
+    <text x="400" y="92" text-anchor="middle" font-size="11" fill="#dc2626">Fallback</text>
+
+    
+    <circle cx="620" cy="80" r="60" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"></circle>
+    <text x="620" y="69" text-anchor="middle" font-weight="700" font-size="13" fill="#854d0e">HALF-</text>
+    <text x="620" y="85" text-anchor="middle" font-weight="700" font-size="13" fill="#854d0e">OPEN</text>
+    <text x="620" y="101" text-anchor="middle" font-size="11" fill="#a16207">Probing</text>
+
+    
+    <path d="M 175 60 Q 288 20 345 60" stroke="#dc2626" stroke-width="1.5" fill="none" marker-end="url(#a5)"></path>
+    <text x="260" y="24" text-anchor="middle" font-size="10" fill="#dc2626">failure ≥ 50% (min 5 calls)</text>
+
+    
+    <path d="M 460 65 Q 540 30 565 65" stroke="#ca8a04" stroke-width="1.5" fill="none" marker-end="url(#a5)"></path>
+    <text x="512" y="34" text-anchor="middle" font-size="10" fill="#a16207">wait 10s</text>
+
+    
+    <path d="M 565 95 Q 540 140 460 95" stroke="#16a34a" stroke-width="1.5" fill="none" marker-end="url(#a5)"></path>
+    <text x="512" y="148" text-anchor="middle" font-size="10" fill="#16a34a">probes succeed</text>
+
+    
+    <path d="M 345 95 Q 288 140 175 95" stroke="#dc2626" stroke-width="1.5" fill="none" marker-end="url(#a5)"></path>
+    <text x="260" y="148" text-anchor="middle" font-size="10" fill="#dc2626">probes fail</text>
+  </svg>
+</div>
+
+<table>
+  <tr><th>Property</th><th>Value</th><th>Meaning</th></tr>
+  <tr><td><code>failure-rate-threshold</code></td><td>50%</td><td>Circuit opens when ≥50% of calls fail</td></tr>
+  <tr><td><code>minimum-number-of-calls</code></td><td>5</td><td>Needs at least 5 calls before it can trip</td></tr>
+  <tr><td><code>wait-duration-in-open-state</code></td><td>10s</td><td>Stays OPEN 10s, then probes with HALF-OPEN</td></tr>
+  <tr><td><code>permitted-calls-in-half-open-state</code></td><td>3</td><td>3 probe calls to decide if healthy</td></tr>
+  <tr><td><code>sliding-window-size</code></td><td>10</td><td>Evaluates last 10 calls</td></tr>
+</table>
+
+
+<h2>7. JWT Authentication Filter</h2>
+<div class="diagram">
+  <svg width="600" height="160">
+    <defs>
+      <marker id="a6"><path d="M0,0 L0,6 L8,3 z" fill="#475569"></path></marker>
+      <marker id="a6r"><path d="M0,0 L0,6 L8,3 z" fill="#dc2626"></path></marker>
+      <marker id="a6g"><path d="M0,0 L0,6 L8,3 z" fill="#16a34a"></path></marker>
+    </defs>
+
+    <rect x="10" y="60" width="100" height="40" rx="6" fill="#0f1923"></rect>
+    <text x="60" y="85" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">Request</text>
+    <line x1="110" y1="80" x2="148" y2="80" stroke="#475569" stroke-width="1.5" marker-end="url(#a6)"></line>
+
+    <polygon points="150,80 220,55 290,80 220,105" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"></polygon>
+    <text x="220" y="77" text-anchor="middle" font-size="10" font-weight="700" fill="#6b21a8">Authorization</text>
+    <text x="220" y="90" text-anchor="middle" font-size="10" fill="#7c3aed">header?</text>
+
+    
+    <line x1="220" y1="105" x2="220" y2="140" stroke="#dc2626" stroke-width="1.5" marker-end="url(#a6r)"></line>
+    <rect x="165" y="140" width="110" height="14" rx="3" fill="#fee2e2"></rect>
+    <text x="220" y="151" text-anchor="middle" font-size="10" font-weight="700" fill="#991b1b">401 Unauthorized</text>
+    <text x="190" y="135" font-size="9" fill="#dc2626">null / not "Bearer "</text>
+
+    
+    <line x1="290" y1="80" x2="368" y2="80" stroke="#16a34a" stroke-width="1.5" marker-end="url(#a6g)"></line>
+    <text x="328" y="72" text-anchor="middle" font-size="9" fill="#16a34a">starts with "Bearer "</text>
+
+    <polygon points="370,80 440,55 510,80 440,105" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"></polygon>
+    <text x="440" y="77" text-anchor="middle" font-size="10" font-weight="700" fill="#166534">chain</text>
+    <text x="440" y="90" text-anchor="middle" font-size="10" fill="#16a34a">.filter()</text>
+
+    <line x1="510" y1="80" x2="568" y2="80" stroke="#16a34a" stroke-width="1.5" marker-end="url(#a6g)"></line>
+    <rect x="570" y="65" width="22" height="30" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1"></rect>
+    <text x="581" y="84" text-anchor="middle" font-size="10" fill="#166534">→</text>
+  </svg>
+</div>
+<div class="warn">
+  <strong>⚠ Known Limitation:</strong> This is a <strong>Bearer-token presence check only</strong>. Cryptographic JWT signature verification, expiry validation, and claims parsing are <strong>NOT</strong> implemented. Any string after <code>"Bearer "</code> (including <code>dummy-token</code>) is accepted.
+</div>
+
+
+<h2>8. Request Aggregation — Dashboard</h2>
+<div class="two-col">
+  <div class="box">
+    <h4>❌ Without Aggregation — 2 client calls</h4>
+    <pre style="font-size:11px">GET /account/1/balance
+→ { balance: 2000 }
+
+GET /transaction/1
+→ ["TXN1001...", "TXN1002..."]</pre>
+  </div>
+  <div class="box">
+    <h4>✅ With Aggregation — 1 client call</h4>
+    <pre style="font-size:11px">GET /dashboard/1
+→ {
+    "accountId": 1,
+    "balance": 2000,
+    "transactions": [
+      "TXN1001 - Debit 500...",
+      "TXN1002 - Credit 2000..."
+    ]
+  }</pre>
+  </div>
+</div>
+
+<table>
+  <tr><th></th><th>RestTemplate</th><th>WebClient</th></tr>
+  <tr><td>Runtime</td><td>Servlet (blocking)</td><td>Reactive / non-blocking</td></tr>
+  <tr><td>Compatible with WebFlux?</td><td><span class="chip red">❌ No</span></td><td><span class="chip green">✅ Yes</span></td></tr>
+  <tr><td>Parallel calls</td><td>Sequential only</td><td><code>Mono.zip()</code> — true parallel</td></tr>
+  <tr><td>Used in gateway?</td><td>Crashes at runtime</td><td><span class="chip green">Correct choice</span></td></tr>
+</table>
+
+
+<h2>9. Project File Structure</h2>
+<pre>
+day27/
+├── Banking-Microservices-Architecture.md
+│
+├── Task1/                                       ← user-service (standalone)
+│   ├── pom.xml  (Spring Boot 3.3.5, H2, JPA)
+│   └── src/main/java/com/microservices/userservice/
+│       ├── UserserviceApplication.java
+│       ├── DataSeeder.java                      ← seeds Raj Sharma (bal:2000) + Jane Doe (bal:5000)
+│       ├── model/User.java                      ← id, name, email, balance
+│       ├── repository/UserRepository.java       ← JpaRepository&lt;User, Long&gt;
+│       ├── service/UserService.java
+│       ├── controller/UserController.java       ← GET/POST/DELETE /users
+│       └── exception/ (UserNotFoundException, GlobalExceptionHandler)
+│
+└── Task2/banking-microservices/                 ← multi-module Maven
+    ├── pom.xml                                  ← parent (Spring Cloud 2023.0.3 BOM)
+    ├── account-service/
+    │   ├── pom.xml
+    │   └── src/.../account/
+    │       ├── AccountApplication.java
+    │       ├── config/RestTemplateConfig.java   ← @Bean RestTemplate
+    │       └── controller/AccountController.java  ← GET /{id}/balance
+    ├── transaction-service/
+    │   ├── pom.xml
+    │   └── src/.../transaction/
+    │       ├── TransactionApplication.java
+    │       └── controller/TransactionController.java  ← GET /{userId}, POST /{userId}
+    └── gateway-service/
+        ├── pom.xml
+        └── src/.../gateway/
+            ├── GatewayApplication.java
+            ├── config/RouteConfig.java          ← all route definitions (Java DSL)
+            ├── filter/JwtAuthFilter.java        ← GlobalFilter, Bearer check
+            └── controller/
+                ├── FallbackController.java      ← GET /fallback/transaction
+                └── DashboardController.java     ← GET /dashboard/{id}, WebClient
+</pre>
+
+
+<h2>10. All API Endpoints</h2>
+
+<h3>Via Gateway :8085 — requires <code>Authorization: Bearer &lt;any-string&gt;</code></h3>
+<table>
+  <tr><th>Method</th><th>Gateway URL</th><th>Forwards To</th><th>Body</th><th>Response</th></tr>
+  <tr><td><span class="chip green">GET</span></td><td><code>/users</code></td><td><code>:8081/users</code></td><td>—</td><td>200 User[]</td></tr>
+  <tr><td><span class="chip green">GET</span></td><td><code>/users/{id}</code></td><td><code>:8081/users/{id}</code></td><td>—</td><td>200 User / 404</td></tr>
+  <tr><td><span class="chip blue">POST</span></td><td><code>/users</code></td><td><code>:8081/users</code></td><td><code>{"name","email","balance"}</code></td><td>201 User</td></tr>
+  <tr><td><span class="chip red">DELETE</span></td><td><code>/users/{id}</code></td><td><code>:8081/users/{id}</code></td><td>—</td><td>204 / 404</td></tr>
+  <tr><td><span class="chip green">GET</span></td><td><code>/account/{id}/balance</code></td><td><code>:8082/{id}/balance</code></td><td>—</td><td>200 Integer</td></tr>
+  <tr><td><span class="chip green">GET</span></td><td><code>/transaction/{userId}</code></td><td><code>:8083/{userId}</code></td><td>—</td><td>200 String[]</td></tr>
+  <tr><td><span class="chip blue">POST</span></td><td><code>/transaction/{userId}</code></td><td><code>:8083/{userId}</code></td><td><code>{"description":"..."}</code></td><td>201 String</td></tr>
+  <tr><td><span class="chip green">GET</span></td><td><code>/dashboard/{id}</code></td><td><code>:8082 + :8083</code></td><td>—</td><td>200 aggregated JSON</td></tr>
+</table>
+
+<h3>Startup Order</h3>
+<pre>
+# 1 — user-service MUST start first (account-service calls it at request time)
+java -jar Task1/target/userservice-0.0.1-SNAPSHOT.jar
+
+# 2 — account-service
+java -jar Task2/banking-microservices/account-service/target/account-service-1.0.0-SNAPSHOT.jar
+
+# 3 — transaction-service
+java -jar Task2/banking-microservices/transaction-service/target/transaction-service-1.0.0-SNAPSHOT.jar
+
+# 4 — gateway (last)
+java -jar Task2/banking-microservices/gateway-service/target/gateway-service-1.0.0-SNAPSHOT.jar</pre>
+
+
+<h2>11. Known Limitations</h2>
+<table>
+  <tr><th>#</th><th>Limitation</th><th>Production Fix</th></tr>
+  <tr><td>1</td><td>JwtAuthFilter — Bearer presence check only, no signature/expiry validation</td><td>Integrate <code>jjwt</code> library, validate signature + claims</td></tr>
+  <tr><td>2</td><td>transaction-service uses in-memory store — data lost on restart</td><td>Replace with H2 / PostgreSQL + JPA</td></tr>
+  <tr><td>3</td><td>No service discovery — all URLs are static <code>localhost</code></td><td>Add Spring Cloud Eureka or Consul</td></tr>
+  <tr><td>4</td><td>account-service uses synchronous RestTemplate</td><td>Switch to WebClient with timeout + fallback</td></tr>
+  <tr><td>5</td><td>Gateway on port 8085 (8080 taken by Apache httpd)</td><td>Stop XAMPP Apache or reconfigure its port</td></tr>
+  <tr><td>6</td><td>No HTTPS — plain HTTP on localhost</td><td>Add TLS certificate (Let's Encrypt or self-signed)</td></tr>
+  <tr><td>7</td><td>No rate limiting</td><td>Add <code>RequestRateLimiter</code> filter with Redis backend</td></tr>
+</table>
+
+<footer>Banking Microservices Architecture — Task1 + Task2  ·  Made with IBM Bob</footer>
+</div>
+</body>
+</html>
